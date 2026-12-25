@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+gschemas.compiled
+node_modules/

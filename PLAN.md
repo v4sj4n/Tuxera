@@ -1,97 +1,50 @@
-# Tuxera: Mac camera effects on Arch Linux ARM
+# Tuxera design and verification
 
-**Goal:** Center Stage and Edge Light first, then manual zoom, Portrait and Studio Light, all switched on and off from GNOME Quick Settings.
+Tuxera runs on a MacBook Pro M5 with Arch Linux ARM and Wayland, on GNOME 51 or KDE Plasma 6. On GNOME, one Quick Settings tile contains the preview, framing and all the effects, and its gear opens the same preferences as the Tuxera Settings launcher. On Plasma, a system tray widget holds the same controls.
 
-**Machine:** M5 MacBook Pro, Arch Linux ARM (`linux-aurora` 7.3), GNOME 51 on Wayland, built-in camera at `/dev/video0`.
+## Behavior
 
-## How it fits together
+The reference is Apple's [Video menu](https://support.apple.com/en-us/105117), [Center Stage](https://support.apple.com/en-us/111102) and [Edge Light](https://support.apple.com/en-us/125934). The implementation uses the camera, ambient light sensor and software available on Linux.
 
-There are two parts, because Edge Light draws on the screen and everything else edits the camera image.
+- One master switch, `enabled`, covers everything. When it is off the service passes the plain picture on, uncropped, and Edge Light stays hidden. The individual settings are kept.
+- Center Stage uses a fixed zoom and follows the primary face. Keep the face centered horizontally and vertically as far as the crop permits. The first face is selected by size. Subsequent detections use position, direction and apparent face size. Hold the existing crop during dropouts. After about three seconds, allow a distant face to take over. This does not identify people.
+- Manual framing has its own zoom and pan. The preview is mirrored. Recenter runs the detector once, while Reset restores the full frame.
+- Edge Light shows only while the page or window that uses the camera is in front. Brightness changes the border width, and warmth adjusts its color. Sample ambient light every five seconds while camera clients are present. Dim-only mode starts below 60 lux, then switches off above 95 lux and back on below 45 lux. Adaptive light uses the filtered reading to adjust warmth and brightness.
+- Portrait blurs the background while excluding the person from the blur. Studio Light raises the subject's midtones and dims the background. Both share an edge-aware segmentation mask. Close small gaps, protect moving edges and use local color similarity to the detected face near the silhouette. Fast limbs or objects far from the predicted person can still be misclassified.
 
+## Camera path
+
+Aurora supplies denoised NV12. Its automatic cropping is disabled to avoid applying two crops. Tuxera uses Aurora's installed YuNet model on a 320×180 image every third frame during motion and less often when steady. Pan speed depends on distance from the target. A 1.5× crop at 1080p uses native 720p pixels. Unzoomed manual video normally starts at 720p. Full HD forces 1080p and Battery Saver forces 720p. After switching to 1080p the input stays at that resolution until capture stops, avoiding repeated camera restarts.
+
+A single user service feeds both PipeWire and V4L2 on demand. PipeWire uses packed YUY2 so WebRTC gets a complete frame in one block. The Linux video device receives contiguous NV12. The service republishes both outputs together when idle if the output size changes. A watchdog reopens the source after missing frames or end of stream. Portrait and Studio Light load the mask model on first use and briefly reuse masks for static scenes.
+
+## Desktop integration
+
+The service tracks active PipeWire links and V4L2 stream events. It reports camera client process IDs, including the parent browser process, over the session bus. All frontends share one GSettings schema stored in dconf.
+
+**Edge Light and tabs.** PipeWire reports processes, not windows or tabs. The desktop side remembers the first focused window of each camera client together with its title, and shows the light while that window is focused with a matching title. `extension/pages.mjs` compares titles for both desktops: it splits them into parts and ignores counters and the app's own name, so a call that renames itself still matches. Two tabs with the same title cannot be told apart. Titles are compared inside the shell and never stored or sent to the service. Turning Edge Light off and on picks the page again.
+
+**GNOME.** The Shell extension draws Edge Light and suspends it and the preview on screen sharing and recording signals. The separate Settings window connects through PipeWire on explicit request or when a stream is already active. It shares a single reader across tabs and drops it on close.
+
+**KDE.** `kde/edge-light` is a declarative KWin script. It draws the light in a click-through window with `excludeFromCapture`, so captures never contain it. `kde/widget` is a Plasma widget. Plasma's D-Bus module cannot decode nested types, so the service also publishes its state as one JSON string and accepts validated changes through `Set(key, json)`. The preview is a JPEG data URL. KWin caches scripts until the next login.
+
+Only the bus owners of GNOME Shell and Plasma Shell can request preview frames or Recenter. The preview is sampled on demand from the processed stream. Opening the controls never starts a camera.
+
+## Verification
+
+Run the offline tests with the installed Python environment from the project directory.
+
+```sh
+PYTHONPATH=service ~/.local/share/tuxera/venv/bin/python -m unittest discover -s tests
+gjs -m tests/pages.mjs
+./tests/pipewire.sh
 ```
-GNOME extension                          Camera service (Python)
-  Quick Settings toggles  -- GSettings -->  /dev/video0, 1080p30
-  Edge Light overlay                        -> find faces -> crop -> Studio Light -> Portrait
-                                            -> virtual camera "Tuxera", 720p30
-                                            -> Firefox / Brave / other apps
-```
 
-- Settings live in one GSettings schema that both parts read, so no custom protocol is needed.
-- The service opens the real camera only while an app is using the virtual one. The camera is otherwise off.
-- Edge Light works even if the camera service isn't running.
-
-## Phase 1: Edge Light
-
-- A GNOME extension draws a rounded, glowing frame over the whole screen with a shader. Clicks pass through it.
-- The glow fades around the cursor so it never hides what you're pointing at.
-- Quick Settings gets a toggle, plus brightness, width and warmth sliders.
-- An optional "only while the camera is in use" mode uses GNOME's own camera monitor.
-- GNOME 51 removed `Shell.GLSLEffect`, so this uses `Clutter.ShaderEffect`.
-
-**Done when:** it covers the top bar and fullscreen windows, never blocks a click, survives lock/unlock and monitor changes, and leaves nothing behind when disabled.
-
-## Phase 2: Virtual camera and Center Stage
-
-1. **Pass-through:** real camera in, "Tuxera" camera out through PipeWire, visible in Firefox and Brave.
-2. **Face tracking:** YuNet finds faces on a small copy of the frame about 10 times a second.
-3. **Framing:** the crop targets your face at a natural height, and widens to fit everyone if there are several people.
-4. **Smooth motion:** the crop eases towards its target and ignores small movements, so it doesn't twitch when you nod. If your face disappears, it waits briefly and then slowly returns to the wide shot.
-
-**Done when:** walking side to side keeps you framed without jitter, a second person widens the shot, and the camera light goes off when the call ends.
-
-## Phase 3: Manual zoom
-
-- A zoom slider, plus left/right and up/down position. It reuses the Phase 2 crop.
-- Manual zoom and Center Stage are alternatives: moving the slider turns Center Stage off.
-- 1080p in and 720p out means zoom is lossless up to 1.5x. Beyond that it gets softer.
-
-## Phase 4: Portrait and Studio Light
-
-- Both use the same person mask (MediaPipe selfie segmentation), so using them together costs little more than one.
-- **Portrait:** blurs everything outside the mask, with adjustable strength. The mask is smoothed over time to stop flickering edges.
-- **Studio Light:** brightens you and dims the background, with adjustable strength.
-
-**Done when:** hair and shoulder edges look clean and don't shimmer while you're still.
-
-## Phase 5: Install
-
-- `install.sh` and `uninstall.sh` for the extension and a systemd user service. No root needed.
-- You need to log out and in once, because GNOME on Wayland only finds new extensions at login.
-
-## Speed
-
-Measured on this machine using the CPU, with synthetic frames. The budget at 30 fps is 33 ms per frame.
-
-| Step | Median time |
-|---|---|
-| Crop 1080p to 720p | 0.5 ms |
-| Face detection | 1.4 ms |
-| Person mask (1 thread) | 3.4 ms |
-| Portrait blur | 0.7 ms |
-| Studio Light | 0.3 ms |
-| **Everything on** | **about 6.3 ms** |
-
-That leaves enough room to stay in Python on the CPU. These figures exclude camera capture and PipeWire output, which get measured in Phase 2.
-
-## Arch Linux ARM notes
-
-- The aarch64 builds of OpenCV, ONNX Runtime and NumPy install and run on the 16 KB page kernel.
-- PipeWire is the default output because it needs no kernel module. Each browser needs one setting:
-  - Firefox: `media.webrtc.camera.allow-pipewire` = `true` in `about:config`
-  - Brave: enable "PipeWire Camera" in `brave://flags`
-- Apps that only see `/dev/video*` devices need v4l2loopback. That takes root and must use the headers for your kernel, not the stock `linux-headers`:
-  `sudo pacman -S linux-aurora-headers v4l2loopback-dkms`
-
-## Risks
-
-| Risk | Plan |
-|---|---|
-| 1080p may be a crop of the sensor, leaving less room to follow you | Compare it with the 1552x1552 and 1760x1328 modes early in Phase 2 and use the widest |
-| Detecting whether an app is using the virtual camera may be unreliable | Watch PipeWire links. Fall back to a manual on/off toggle |
-| A full-screen glow may cost battery at 5040x3272 and 120 Hz | Measure it. If needed, draw four edge strips instead of one full-screen layer |
-| Edge Light will probably show up when you share your whole screen | Test it, and turn it off automatically during screen sharing if so |
-| An extension bug can crash the GNOME session | Test in a separate headless GNOME session before installing |
-
-## Not included
-
-Background replacement, Reactions, Desk View, and other desktops.
+- Checked capture in local Brave and Firefox test pages, plus concurrent PipeWire and Linux video consumers.
+- Checked the single tile, mirrored preview, drag gesture, Recenter request and focus changes in isolated GNOME Shell sessions.
+- Measured face centering using a sample portrait at different sizes and positions. The crop is limited at the edges of the sensor.
+- Checked 720p and 1080p with a synthetic source in a private PipeWire session. Checked simultaneous Settings and video readers, scrolling and same-process window focus in an isolated GNOME session.
+- Checked the master switch, and Edge Light on a call, in another tab and in another window, in isolated GNOME Shell 51 and Plasma 6.8 sessions with a synthetic source.
+- Checked pointer clicks, preview dragging, fullscreen windows and capture exclusion in the isolated Plasma session.
+- Checked installing, updating and removing the KDE parts in a sandbox.
+- Verify real browser calls on Plasma, live hand movement, tracking under occlusion and long-call battery use on the actual desktop.

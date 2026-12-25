@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shared by the extension, which writes these, and the camera service, which follows them. -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.tuxera" path="/org/gnome/shell/extensions/tuxera/">
+    <key name="enabled" type="b">
+      <default>true</default>
+      <summary>Master switch. Off means the plain camera and no Edge Light</summary>
+    </key>
+    <key name="edge-light" type="b">
+      <default>false</default>
+      <summary>Light the edges while a camera app has focus</summary>
+    </key>
+    <key name="edge-light-dim-only" type="b">
+      <default>false</default>
+      <summary>Only use Edge Light in dim surroundings</summary>
+    </key>
+    <key name="edge-light-brightness" type="d">
+      <range min="0" max="1"/>
+      <default>0.9</default>
+      <summary>Edge Light brightness</summary>
+    </key>
+    <key name="edge-light-width" type="d">
+      <range min="0" max="1"/>
+      <default>0.4</default>
+      <summary>Edge Light width</summary>
+    </key>
+    <key name="edge-light-warmth" type="d">
+      <range min="0" max="1"/>
+      <default>0.5</default>
+      <summary>Edge Light colour, from cool (0) through white to warm (1)</summary>
+    </key>
+    <key name="center-stage" type="b">
+      <default>false</default>
+      <summary>Keep the primary face centered at a fixed zoom</summary>
+    </key>
+    <key name="tracking-zoom" type="d">
+      <range min="1.05" max="3"/>
+      <default>1.5</default>
+      <summary>Fixed zoom while centering the face</summary>
+    </key>
+    <key name="zoom" type="d">
+      <range min="1" max="3"/>
+      <default>1</default>
+      <summary>Manual zoom, used while Center Stage is off</summary>
+    </key>
+    <key name="pan-x" type="d">
+      <range min="-1" max="1"/>
+      <default>0</default>
+      <summary>Manual position, left (-1) to right (1) of the camera image</summary>
+    </key>
+    <key name="pan-y" type="d">
+      <range min="-1" max="1"/>
+      <default>0</default>
+      <summary>Manual position, top (-1) to bottom (1) of the camera image</summary>
+    </key>
+    <key name="portrait" type="b">
+      <default>false</default>
+      <summary>Blur the background</summary>
+    </key>
+    <key name="portrait-strength" type="d">
+      <range min="0" max="1"/>
+      <default>0.5</default>
+      <summary>Portrait blur strength</summary>
+    </key>
+    <key name="studio-light" type="b">
+      <default>false</default>
+      <summary>Brighten people and dim the background</summary>
+    </key>
+    <key name="studio-light-strength" type="d">
+      <range min="0" max="1"/>
+      <default>0.5</default>
+      <summary>Studio Light strength</summary>
+    </key>
+    <key name="sharpness" type="d">
+      <range min="0" max="1"/>
+      <default>0.35</default>
+      <summary>Luminance detail enhancement</summary>
+    </key>
+    <key name="low-light" type="b">
+      <default>true</default>
+      <summary>Lift dark scenes and smooth color noise</summary>
+    </key>
+    <key name="white-balance" type="b">
+      <default>false</default>
+      <summary>Compensate mild color casts</summary>
+    </key>
+    <key name="battery-saver" type="b">
+      <default>false</default>
+      <summary>Use 720p capture and reduce detection frequency</summary>
+    </key>
+    <key name="full-hd" type="b">
+      <default>false</default>
+      <summary>Publish 1080p when battery saver is off</summary>
+    </key>
+    <key name="edge-light-adaptive" type="b">
+      <default>false</default>
+      <summary>Adjust brightness and warmth to ambient light</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,15 @@
+.tuxera-slider-label {
+    min-width: 6em;
+}
+
+.tuxera-preview {
+    width: 288px;
+    height: 162px;
+}
+.tuxera-options {
+    padding: 5px 8px;
+    border-radius: 14px;
+}
+.tuxera-options:hover, .tuxera-options:focus {
+    background-color: rgba(128,128,128,0.28);
+}

@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{"Name": "Vasjan"}],
+        "Category": "Appearance",
+        "Description": "Lights your face from the screen edges while you look at the page that uses your camera",
+        "EnabledByDefault": true,
+        "Icon": "camera-web",
+        "Id": "tuxera-edge-light",
+        "Name": "Tuxera Edge Light",
+        "Website": "https://github.com/v4sj4n/Tuxera"
+    },
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

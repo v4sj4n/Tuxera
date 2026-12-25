@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{"Name": "Vasjan"}],
+        "Category": "Multimedia",
+        "Description": "Center Stage, Portrait, Studio Light and Edge Light for your camera",
+        "EnabledByDefault": true,
+        "Icon": "camera-web",
+        "Id": "com.vasjan.tuxera",
+        "Name": "Tuxera",
+        "Website": "https://github.com/v4sj4n/Tuxera"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

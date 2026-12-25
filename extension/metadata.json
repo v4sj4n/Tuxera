@@ -1,0 +1,8 @@
+{
+  "uuid": "tuxera@vasjan.com",
+  "name": "Tuxera",
+  "description": "Center Stage, Edge Light, manual zoom, Portrait and Studio Light in one Quick Settings tile.",
+  "url": "https://github.com/v4sj4n/Tuxera",
+  "settings-schema": "org.gnome.shell.extensions.tuxera",
+  "shell-version": ["51"]
+}
